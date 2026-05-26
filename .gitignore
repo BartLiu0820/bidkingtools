@@ -1,0 +1,6 @@
+node_modules
+.playwright-browsers
+game_data.json
+.gstack
+.claude
+*.log

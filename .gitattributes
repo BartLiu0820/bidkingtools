@@ -1,0 +1,11 @@
+# Handle line endings automatically for files detected as text
+# and leave binary files untouched.
+* text=auto
+
+# Explicitly declare text files you want to always be LF or CRLF
+*.md text
+*.html text
+*.js text
+*.json text
+*.ps1 text eol=crlf
+*.txt text

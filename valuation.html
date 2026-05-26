@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>竞拍之王 - 仓库估价专家</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; }
+        .card { background-color: #1e293b; border: 1px solid #334155; border-radius: 0.75rem; }
+        .btn-primary { background-color: #3b82f6; color: white; padding: 0.5rem 1rem; border-radius: 0.5rem; transition: background 0.2s; }
+        .btn-primary:hover { background-color: #2563eb; }
+        .quality-0 { color: #94a3b8; } /* 白 */
+        .quality-11 { color: #4ade80; } /* 绿 */
+        .quality-22 { color: #60a5fa; } /* 蓝 */
+        .quality-33 { color: #c084fc; } /* 紫 */
+        .quality-44 { color: #fb923c; } /* 橙 */
+        .quality-55 { color: #f87171; } /* 红 */
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-bold text-blue-400 mb-2">竞拍之王 - 仓库估价系统</h1>
+            <p class="text-slate-400">基于大数据模拟的拍卖决策辅助工具</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧：输入面板 -->
+            <div class="lg:col-span-1 space-y-6">
+                <section class="card p-6">
+                    <h2 class="text-xl font-semibold mb-4 border-b border-slate-700 pb-2">1. 选择仓库类型</h2>
+                    <select id="warehouse-select" class="w-full bg-slate-800 border border-slate-700 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="">加载中...</option>
+                    </select>
+                    <div id="warehouse-info" class="mt-4 text-sm text-slate-400"></div>
+                </section>
+
+                <section class="card p-6">
+                    <h2 class="text-xl font-semibold mb-4 border-b border-slate-700 pb-2">2. 添加已知线索</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm mb-1">品质线索</label>
+                            <div class="flex gap-2">
+                                <select id="clue-quality" class="flex-1 bg-slate-800 border border-slate-700 rounded p-1 text-sm">
+                                    <option value="33">紫色</option>
+                                    <option value="44">橙色</option>
+                                    <option value="55">红色</option>
+                                </select>
+                                <input id="clue-quality-count" type="number" value="1" min="1" class="w-16 bg-slate-800 border border-slate-700 rounded p-1 text-center">
+                                <button onclick="addClue('quality')" class="btn-primary text-xs">添加</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm mb-1">类别线索</label>
+                            <div class="flex gap-2">
+                                <select id="clue-category" class="flex-1 bg-slate-800 border border-slate-700 rounded p-1 text-sm">
+                                    <!-- Options will be loaded -->
+                                </select>
+                                <button onclick="addClue('category')" class="btn-primary text-xs">添加</button>
+                            </div>
+                        </div>
+                        <div id="clues-list" class="space-y-2 mt-4">
+                            <!-- Clues will appear here -->
+                        </div>
+                    </div>
+                </section>
+
+                <button onclick="calculate()" class="w-full btn-primary py-3 text-lg font-bold shadow-lg shadow-blue-900/20">开始模拟计算</button>
+            </div>
+
+            <!-- 右侧：结果展示 -->
+            <div class="lg:col-span-2 space-y-6">
+                <section id="result-placeholder" class="card p-12 flex flex-col items-center justify-center text-slate-500 italic">
+                    <p>等待输入线索并开始计算...</p>
+                </section>
+
+                <section id="result-container" class="hidden space-y-6">
+                    <!-- 核心指标 -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="card p-4 text-center">
+                            <div class="text-slate-400 text-xs uppercase mb-1">预计总价值 (中位数)</div>
+                            <div id="stat-median" class="text-2xl font-bold text-green-400">¥0</div>
+                        </div>
+                        <div class="card p-4 text-center">
+                            <div class="text-slate-400 text-xs uppercase mb-1">价格波动区间</div>
+                            <div id="stat-range" class="text-sm font-semibold">¥0 - ¥0</div>
+                        </div>
+                        <div class="card p-4 text-center border-blue-500/50">
+                            <div class="text-blue-400 text-xs uppercase mb-1 font-bold">建议最高出价</div>
+                            <div id="stat-bid" class="text-2xl font-bold text-blue-400">¥0</div>
+                        </div>
+                        <div class="card p-4 text-center">
+                            <div class="text-slate-400 text-xs uppercase mb-1">模拟有效率</div>
+                            <div id="stat-confidence" class="text-2xl font-bold text-slate-200">0%</div>
+                        </div>
+                    </div>
+
+                    <!-- 概率区间 -->
+                    <div class="card p-6">
+                        <h2 class="text-xl font-semibold mb-4">价格概率区间分布</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>保守收益 (90% 概率超过)</span>
+                                    <span id="range-p90">¥0</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-2">
+                                    <div class="bg-blue-600 h-2 rounded-full" style="width: 90%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>期望收益 (50% 概率超过)</span>
+                                    <span id="range-p50">¥0</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-2">
+                                    <div class="bg-green-600 h-2 rounded-full" style="width: 50%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span>风险收益 (10% 概率超过)</span>
+                                    <span id="range-p10">¥0</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-2">
+                                    <div class="bg-orange-600 h-2 rounded-full" style="width: 10%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 可能包含的高价值物品 -->
+                    <div class="card p-6">
+                        <h2 class="text-xl font-semibold mb-4">可能包含的重点物品</h2>
+                        <div id="top-items" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                            <!-- Items will appear here -->
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let gameData = null;
+        let activeClues = [];
+
+        // 加载数据
+        async function loadData() {
+            try {
+                const response = await fetch('game_data.json');
+                gameData = await response.json();
+                
+                // 初始化仓库选择
+                const select = document.getElementById('warehouse-select');
+                select.innerHTML = '<option value="">-- 请选择仓库 --</option>';
+                gameData.bidMaps.forEach(bm => {
+                    const opt = document.createElement('option');
+                    opt.value = bm.id;
+                    opt.textContent = `${bm.name} (ID: ${bm.id})`;
+                    select.appendChild(opt);
+                });
+
+                // 初始化类别选择
+                const catSelect = document.getElementById('clue-category');
+                for (let id in gameData.categoryNames) {
+                    const opt = document.createElement('option');
+                    opt.value = id;
+                    opt.textContent = gameData.categoryNames[id];
+                    catSelect.appendChild(opt);
+                }
+
+                select.addEventListener('change', (e) => {
+                    const bm = gameData.bidMaps.find(b => b.id == e.target.value);
+                    const info = document.getElementById('warehouse-info');
+                    if (bm) {
+                        info.innerHTML = `大类: ${bm.mapId} | 星级: ${bm.starLevel || '未知'}<br>包含类别: ${bm.itemTypeTags}`;
+                    } else {
+                        info.innerHTML = '';
+                    }
+                });
+
+            } catch (err) {
+                console.error('加载数据失败:', err);
+                alert('无法加载游戏数据，请确保 game_data.json 存在。');
+            }
+        }
+
+        function addClue(type) {
+            let clue = { type, id: Date.now() };
+            if (type === 'quality') {
+                const q = document.getElementById('clue-quality').value;
+                const c = document.getElementById('clue-quality-count').value;
+                clue.quality = parseInt(q);
+                clue.count = parseInt(c);
+                clue.text = `至少包含 ${c} 个 ${gameData.qualityNames[q]}色 物品`;
+            } else if (type === 'category') {
+                const cat = document.getElementById('clue-category').value;
+                clue.category = parseInt(cat);
+                clue.text = `包含 ${gameData.categoryNames[cat]} 类别物品`;
+            }
+            activeClues.push(clue);
+            renderClues();
+        }
+
+        function removeClue(id) {
+            activeClues = activeClues.filter(c => c.id !== id);
+            renderClues();
+        }
+
+        function renderClues() {
+            const list = document.getElementById('clues-list');
+            list.innerHTML = '';
+            activeClues.forEach(c => {
+                const div = document.createElement('div');
+                div.className = 'flex justify-between items-center bg-slate-700 p-2 rounded text-xs';
+                div.innerHTML = `<span>${c.text}</span><button onclick="removeClue(${c.id})" class="text-red-400 hover:text-red-300">删除</button>`;
+                list.appendChild(div);
+            });
+        }
+
+        function calculate() {
+            const warehouseId = document.getElementById('warehouse-select').value;
+            if (!warehouseId) return alert('请先选择仓库类型');
+
+            const warehouse = gameData.bidMaps.find(bm => bm.id == warehouseId);
+            
+            // 1. 准备物品池
+            // 这里简化处理：根据 warehouse.itemTypeTags 过滤物品
+            // 假设 itemTypeTags 格式为 [[1,101,1]]，表示类别 101
+            let allowedCategories = [];
+            try {
+                const tags = JSON.parse(warehouse.itemTypeTags.replace(/'/g, '"'));
+                allowedCategories = tags.map(t => t[1]);
+            } catch(e) {}
+
+            let pool = gameData.items;
+            if (allowedCategories.length > 0) {
+                pool = pool.filter(item => {
+                    const itemTags = item.typeTags.split(',').map(t => parseInt(t));
+                    return itemTags.some(t => allowedCategories.includes(t));
+                });
+            }
+
+            // 2. 模拟
+            const iterations = 1000;
+            const results = [];
+            let validSims = 0;
+
+            // 获取价格分布 [2000, 1600, 1300, 1100, 0]
+            let priceDist = [2000, 1600, 1300, 1100, 0];
+            try { priceDist = JSON.parse(warehouse.priceDistribution); } catch(e) {}
+            
+            // 假设仓库里的物品数量大致由价格分布决定 (这只是一个规则假设)
+            const itemCount = Math.max(5, priceDist.filter(p => p > 0).length * 3);
+
+            for (let i = 0; i < iterations; i++) {
+                // 随机生成一个仓库
+                let simItems = [];
+                for (let j = 0; j < itemCount; j++) {
+                    const item = pool[Math.floor(Math.random() * pool.length)];
+                    simItems.push(item);
+                }
+
+                // 检查线索
+                let isMatch = true;
+                for (let clue of activeClues) {
+                    if (clue.type === 'quality') {
+                        const count = simItems.filter(it => it.quality === clue.quality).length;
+                        if (count < clue.count) { isMatch = false; break; }
+                    } else if (clue.type === 'category') {
+                        const hasCat = simItems.some(it => it.typeTags.split(',').includes(clue.category.toString()));
+                        if (!hasCat) { isMatch = false; break; }
+                    }
+                }
+
+                if (isMatch) {
+                    const totalValue = simItems.reduce((sum, it) => sum + it.value, 0);
+                    results.push({ totalValue, items: simItems });
+                    validSims++;
+                }
+            }
+
+            if (results.length === 0) {
+                alert('未找到符合当前线索的物品组合，请尝试减少线索或更换仓库。');
+                return;
+            }
+
+            // 3. 统计结果
+            results.sort((a, b) => a.totalValue - b.totalValue);
+            const min = results[0].totalValue;
+            const max = results[results.length - 1].totalValue;
+            const median = results[Math.floor(results.length / 2)].totalValue;
+            const p90 = results[Math.floor(results.length * 0.1)].totalValue;
+            const p10 = results[Math.floor(results.length * 0.9)].totalValue;
+
+            // 展示结果
+            document.getElementById('result-placeholder').classList.add('hidden');
+            document.getElementById('result-container').classList.remove('hidden');
+
+            document.getElementById('stat-median').textContent = `¥${median.toLocaleString()}`;
+            document.getElementById('stat-range').textContent = `¥${min.toLocaleString()} - ¥${max.toLocaleString()}`;
+            document.getElementById('stat-bid').textContent = `¥${Math.floor(median * 0.85).toLocaleString()}`;
+            document.getElementById('stat-confidence').textContent = `${Math.round(validSims / iterations * 100)}%`;
+
+            document.getElementById('range-p90').textContent = `¥${p90.toLocaleString()}`;
+            document.getElementById('range-p50').textContent = `¥${median.toLocaleString()}`;
+            document.getElementById('range-p10').textContent = `¥${p10.toLocaleString()}`;
+
+            // 重点物品 (出现频率最高的紫色以上物品)
+            const itemFreq = {};
+            results.forEach(res => {
+                res.items.forEach(it => {
+                    if (it.quality >= 33) {
+                        itemFreq[it.name] = (itemFreq[it.name] || 0) + 1;
+                    }
+                });
+            });
+            const topItems = Object.entries(itemFreq)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+            
+            const topItemsContainer = document.getElementById('top-items');
+            topItemsContainer.innerHTML = '';
+            topItems.forEach(([name, freq]) => {
+                const itData = gameData.items.find(i => i.name === name);
+                const div = document.createElement('div');
+                div.className = `p-2 bg-slate-800 rounded flex justify-between quality-${itData.quality}`;
+                div.innerHTML = `<span>${name}</span><span class="text-slate-500">¥${itData.value.toLocaleString()}</span>`;
+                topItemsContainer.appendChild(div);
+            });
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
